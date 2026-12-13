@@ -11,128 +11,110 @@ def get_KNN_edge_index(pos,Kn=3):
     return edge_list
 
 
-def load_data(scfilename,srtfilename,Kn=3):
+def cell_standardize(x):
+    epsilon = 1e-8
+    means = np.mean(x, axis=1, keepdims=True)
+    stds = np.std(x, axis=1, keepdims=True)
+    stds[stds == 0] = epsilon
+    return (x - means) / stds
+
+
+def gene_standardize(x, max_value=10):
+    epsilon = 1e-8
+    means = np.mean(x, axis=0, keepdims=True)
+    stds = np.std(x, axis=0, keepdims=True)
+    stds[stds == 0] = epsilon
+    return np.clip((x - means) / stds, -max_value, max_value)
+
+
+def normalize(sc_x, srt_x, binary=False):
+
+    if not binary:
+        return cell_standardize(sc_x), cell_standardize(srt_x)
+
+    target_sum = float(np.median(sc_x.sum(axis=1)))
+
+    def lognorm(x):
+        totals = x.sum(axis=1, keepdims=True)
+        x = np.divide(x, totals, out=np.zeros_like(x, dtype=float), where=totals > 0) * target_sum
+        return np.log1p(x)
+
+    return cell_standardize(gene_standardize(lognorm(sc_x))), cell_standardize(gene_standardize(lognorm(srt_x)))
+
+
+def align_genes(sc_adata, srt_adata):
+
+    sc_genes = list(sc_adata.var_names)
+    srt_genes = list(srt_adata.var_names)
+
+    if sc_genes == srt_genes:
+        return sc_adata, srt_adata, None
+
+    srt_gene_set = set(srt_genes)
+    common_genes = [g for g in sc_genes if g in srt_gene_set]
+    if len(common_genes) == 0:
+        raise ValueError('The reference and target data share no genes.')
+    print(f'Aligning genes: using {len(common_genes)} shared genes in the reference order (reference: {len(sc_genes)}, target: {len(srt_genes)}).')
+
+    common_gene_set = set(common_genes)
+    if len(common_genes) < len(sc_genes):
+        sc_adata = sc_adata[:, common_genes]
+    if len(common_genes) < len(srt_genes):
+        srt_adata = srt_adata[:, [g for g in srt_genes if g in common_gene_set]]
+
+    srt_position = {g: i for i, g in enumerate(srt_adata.var_names)}
+    gene_order = [srt_position[g] for g in common_genes]
+    if gene_order == list(range(len(gene_order))):
+        gene_order = None
+
+    return sc_adata, srt_adata, gene_order
+
+
+def load_data(scfilename,srtfilename,Kn=3,spatial=True,binary=False):
 
     sc_adata=sc.read_h5ad(scfilename)
     srt_adata=sc.read_h5ad(srtfilename)
+    
+    sc_adata, srt_adata, gene_order = align_genes(sc_adata, srt_adata)
 
-    cell_type=sorted(list(set(sc_adata.obs['label'])))
+    cell_types=sorted(list(set(sc_adata.obs['label'])))
 
     sc_x=sc_adata.X
     sc_y= list(sc_adata.obs['label'])
     srt_x= srt_adata.X
-    srt_p=srt_adata.obs[['x','y']]
+    
+    if hasattr(sc_x, 'toarray'):
+        sc_x = sc_x.toarray()
+    if hasattr(srt_x, 'toarray'):
+        srt_x = srt_x.toarray()
 
     cell_type_dict = {}
     inverse_dict = {}    
-    for i, cell_type in enumerate(cell_type):
+    for i, cell_type in enumerate(cell_types):
         cell_type_dict[cell_type] = i
         inverse_dict[i] = cell_type
     sc_y = np.array([cell_type_dict[x] for x in sc_y])
     
-    srt_edges = get_KNN_edge_index(srt_p, Kn)
-    undirected_edges = []
-    for edge in srt_edges:
-        u, v = edge
-        undirected_edges.append([u, v])
-        undirected_edges.append([v, u])
-    srt_edges=undirected_edges
+    srt_edges = None
+    if spatial:
+        srt_p=srt_adata.obs[['x','y']]
+        srt_edges = get_KNN_edge_index(srt_p, Kn)
+        undirected_edges = []
+        for edge in srt_edges:
+            u, v = edge
+            undirected_edges.append([u, v])
+            undirected_edges.append([v, u])
+        srt_edges=undirected_edges
     
-#     print(count_neighbor(srt_edges))
 
     #preprocess
     #replace nan
     srt_x = np.nan_to_num(srt_x, nan=0)
     sc_x = np.nan_to_num(sc_x, nan=0)
     #normalize
-    epsilon = 1e-8
-    means = np.mean(sc_x, axis=1, keepdims=True)
-    stds = np.std(sc_x, axis=1, keepdims=True)
-    stds[stds == 0] = epsilon
-    sc_x = (sc_x - means) / stds
-
-    means = np.mean(srt_x, axis=1, keepdims=True)
-    stds = np.std(srt_x, axis=1, keepdims=True)
-    stds[stds == 0] = epsilon
-    srt_x = (srt_x - means) / stds
+    sc_x, srt_x = normalize(sc_x, srt_x, binary)
+    
+    if gene_order is not None:
+        srt_x = srt_x[:, gene_order]
   
     return sc_x, sc_y, srt_x, srt_edges, cell_type_dict, inverse_dict
-    
-
-def load_novel_data(novel, scfilename,srtfilename, scsample_rate,srtsample_rate, Kn=3):
-
-    sc=scanpy.read_h5ad(scfilename)
-    srt=scanpy.read_h5ad(srtfilename)
-
-    gene_expression = pd.DataFrame(srt.X, columns=srt.var.index, index=srt.obs.index)
-    cell_info = srt.obs[['x', 'y', 'label']]
-    combined_df = pd.concat([gene_expression, cell_info], axis=1)
-    combined_df.columns = list(srt.var.index) + ['x', 'y', 'label']
-    srt=combined_df
-
-    gene_expression = pd.DataFrame(sc.X, columns=sc.var.index, index=sc.obs.index)
-    cell_info = sc.obs[['label']]
-    combined_df = pd.concat([gene_expression, cell_info], axis=1)
-    combined_df.columns = list(sc.var.index) + ['label']
-    sc=combined_df
-
-    common_cell_type=sorted(list(set(sc['label'])&set(srt['label'])))+novel
-    sc = sc[sc['label'].isin(common_cell_type)]
-    srt = srt[srt['label'].isin(common_cell_type)]
-    print(sc.shape,srt.shape,len(common_cell_type))
-
-    if scsample_rate:
-        sc=sc.sample(n=round(scsample_rate*len(sc)), random_state=1)
-    if srtsample_rate:
-        srt['original_index'] = list(range(len(srt)))
-        srt=srt.sample(n=round(srtsample_rate*len(srt)), random_state=1)
-        srt_index=srt['original_index'].to_list()
-        srt = srt.drop(columns=['original_index'])
-    print(sc.shape,srt.shape,len(common_cell_type))
-
-    sc_x=sc.iloc[:, :-1].values
-    sc_y= sc['label'].to_list()
-    srt_x=srt.iloc[:, :-3].values
-    srt_p=srt.iloc[:, -3:-1].values
-    srt_y= srt['label'].to_list()
-
-
-    cell_type_dict = {}
-    inverse_dict = {}    
-    for i, cell_type in enumerate(common_cell_type):
-        cell_type_dict[cell_type] = i
-        inverse_dict[i] = cell_type
-    sc_y = np.array([cell_type_dict[x] for x in sc_y])
-    srt_y = np.array([cell_type_dict[x] for x in srt_y])
-
-    # sc_edges = get_tonsilbe_edge_index(sc_x, scdistance_thres, source_dist, 'sc')
-    srt_edges = get_KNN_edge_index(srt_p, Kn)
-    # print(count_neighbor(sc_edges))
-    print(count_neighbor(srt_edges))
-
-
-    # 预处理
-    missing_values_count = np.isnan(srt_x).sum()
-    print(f"srt 中存在 {missing_values_count} 个缺失值")
-    missing_values_count = np.isnan(sc_x).sum()
-    print(f"sc 中存在 {missing_values_count} 个缺失值")
-    # 填充缺失值，例如填充为 0
-    srt_x = np.nan_to_num(srt_x, nan=0)
-    sc_x = np.nan_to_num(sc_x, nan=0)
-    # print("已将缺失值填充为 0")
-
-    epsilon = 1e-8  # 防止除以 0 的小值
-    means = np.mean(sc_x, axis=1, keepdims=True)
-    stds = np.std(sc_x, axis=1, keepdims=True)
-    stds[stds == 0] = epsilon
-    sc_x = (sc_x - means) / stds
-
-    means = np.mean(srt_x, axis=1, keepdims=True)
-    stds = np.std(srt_x, axis=1, keepdims=True)
-    stds[stds == 0] = epsilon
-    srt_x = (srt_x - means) / stds
-    
-    if srtsample_rate:
-        return sc_x, sc_y, srt_x, srt_y, srt_edges, cell_type_dict, inverse_dict, srt_index
-    else:
-        return sc_x, sc_y, srt_x, srt_y, srt_edges, cell_type_dict, inverse_dict

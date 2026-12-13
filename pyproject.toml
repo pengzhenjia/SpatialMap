@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "SpatialMap"
+version = "2.0.0"
+description = "Spatially-aware cell typing for subcellular spatial transcriptomics"
+readme = "readme.md"
+authors = [{ name = "Pengzhen Jia", email = "pengzhen.jia@csu.edu.cn" }]
+requires-python = ">=3.8"
+dependencies = ["scanpy", "numpy", "pandas", "scikit-learn", "matplotlib", "seaborn"]
+
+[project.urls]
+Homepage = "https://github.com/pengzhenjia/SpatialMap"
+
+[tool.setuptools]
+packages = ["SpatialMap"]

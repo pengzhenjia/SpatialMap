@@ -97,6 +97,36 @@ class Annotation_model(nn.Module):
         return clas
     
     
+class Annotation_mlp(nn.Module):
+    def __init__(self, in_features, embedding_dims, cls_num, act=F.relu):
+        super(Annotation_mlp, self).__init__()
+        self.in_features = in_features
+        self.embedding_dims = embedding_dims
+        self.act = act
+        self.cls_num=cls_num
+        
+        self.encoder = nn.ModuleList()
+        self.encoder.append(nn.Linear(in_features, embedding_dims[0]))
+
+        for i in range(len(embedding_dims) - 1):
+            self.encoder.append(nn.Linear(embedding_dims[i], embedding_dims[i+1]))
+
+        self.cls2 = nn.Linear(embedding_dims[-1], cls_num)
+
+    def forward(self, x):
+        
+        for layer in self.encoder[:-1]:
+            x = self.act(layer(x))
+            
+        x = self.encoder[-1](x)
+        
+        emb = self.act(x)
+        
+        clas = self.cls2(emb)
+        
+        return clas
+    
+    
 class Generator(nn.Module):
     def __init__(self, input_dim):
         super(Generator, self).__init__()

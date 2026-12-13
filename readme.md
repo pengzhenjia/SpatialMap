@@ -1,89 +1,59 @@
-# SpatialMap: An Accurate and Scalable Method for Spatial Cell Typing in Large-Scale Subcellular Spatial Transcriptomics
+# SpatialMap: spatially-aware cell typing for subcellular spatial transcriptomics
 
-Here, we present SpatialMap, a deep weakly supervised cell-tying framework that combines graph neural networks (GNN) with transfer learning to annotate the biological identity of cells in subcellular spatial transcriptomics. We demonstrated the superior performance of SpatialMap on both simulated and real-world SRT data over state-of-the-art spatial annotation methods. SpatialMap exhibits strong scalability across various tissue types and technologies, including Stereo-seq, CosMx, MERFISH and Xenium.
+Here, we present SpatialMap, a spatially-aware deep cell typing framework that integrates graph neural networks (GNNs) with transfer learning to assign cellular identities in subcellular spatial transcriptomics (ST) data. Across simulated and real-world subcellular ST datasets, SpatialMap consistently outperformed state-of-the-art methods and showed strong robustness and scalability across diverse tissue types and platforms, including CosMx, MERFISH, Xenium and seqFISH.
 
 ![Overview](Figure/overview.jpg)
 
----
+## Installation
 
-## Requirements
+SpatialMap is implemented based on PyTorch and PyTorch Geometric. We recommend installing it in a separate conda environment:
 
-- python == 3.8.19
-- torch == 1.9.1
-- torch-geometric == 2.0.3
-- scanpy == 1.9.8
-- numpy == 1.24.3
-- pandas == 2.0.3
-- scikit-learn == 1.3.2
-- matplotlib == 3.7.5
-- seaborn == 0.13.2
+```bash
+# 1. Create and activate an environment
+conda create -n spatialmap python=3.8
+conda activate spatialmap
 
-For environment management, we recommend **[conda](https://www.anaconda.com/download)**.
+# 2. Install PyTorch and PyTorch Geometric (e.g. for CUDA 10.2)
+pip install torch==1.9.1+cu102 -f https://download.pytorch.org/whl/torch_stable.html
+pip install torch-scatter==2.0.9 torch-sparse==0.6.12 -f https://data.pyg.org/whl/torch-1.9.1+cu102.html
+pip install torch-geometric==2.0.3
 
----
-
-## Usage
-
-### Spatial transcriptomics cell type annotation
-
-##### Step1 ：Data input and model initialization
-
-```python
-model=SpatialMap.SpatialMap(sc_file, srt_file)
+# 3. Install SpatialMap
+git clone https://github.com/pengzhenjia/SpatialMap.git
+cd SpatialMap
+pip install -e .
 ```
 
-sc_file: Path of the reference single cell dataset in .h5ad format.
+For other CUDA versions and the tested versions of the dependencies, see [Installation](./docs/installation.rst).
 
-* .X: cell × gene expression matrix
-* .obs['label'] : cell type annotations
+## Input data
 
-srt_file: Path of the target spatial transcriptomics dataset in .h5ad format.
+SpatialMap takes two `.h5ad` files as input:
 
-* .X: cell × gene expression matrix
-* .obs['x' , 'y'] : cell spatial coordinates
+- **Reference** (`sc_file`): an annotated single-cell dataset, with the cell × gene expression matrix in `.X` and the cell types in `.obs['label']`.
+- **Target** (`srt_file`): the spatial transcriptomics dataset to be annotated, with the cell × gene expression matrix in `.X` (one row per segmented cell) and the spatial coordinates in `.obs['x']` and `.obs['y']`.
 
-##### Step2：Pretrain the model
+Genes are matched by name (`.var_names`). If the reference and target genes differ in content or order, SpatialMap uses the shared genes in the reference order. See [Data preparation](./docs/data_preparation.rst) for details.
 
-```python
-model.pretrain()
-```
-
-##### Step3：Pseudo-label
+## Quick start
 
 ```python
-model.pseudo_label()
+from SpatialMap import SpatialMap
+
+model = SpatialMap.SpatialMap(sc_file, srt_file, device='cuda:0')
+
+# predicted cell type of each target cell, in the order of the target cells
+pre = model.run()
 ```
 
-##### Step4：Annotate
+Parameters not given are taken from the defaults in [config.py](./SpatialMap/config.py).
 
-```python
-pre=model.annotate()
-```
+## Tutorials
 
-pre: Cell type annotation for target spatial transcriptomics dataset in list format.
-
-##### Example Demo
-
-Before running: Please download the example datasets from 🔗 [Google Drive](https://drive.google.com/drive/folders/1-xVa9ksIzcN-SDD2r-Ij8KO4OiSfYw53?usp=drive_link) and place them under 'Data/' folder.
-
-[Guided Tutorial](./demo_main.ipynb)
-
-##### For new cell type discovery：
-
-```python
-model=SpatialMap.SpatialMap(sc_file, srt_file, new=True)
-model.pretrain()
-model.pretrain_GAN()
-model.pseudo_label()
-pre=model.annotate()
-```
-
-##### For more details about parameters
-
-See [Parameters](./SpatialMap/SpatialMap.py)
+For the step-by-step usage and the other tasks (novel cell type discovery, malignant cell identification and cross-omics cell typing), see the [tutorials](./docs/tutorials).
 
 ## Citation
 
-Jia et al.  SpatialMap: A Scalable Deep Learning Method for Cell Typing in Subcellular Spatial Transcriptomics  
+Jia et al.  SpatialMap: A Scalable Deep Learning Method for Cell Typing in Subcellular Spatial Transcriptomics
 
 bioRxiv, 2025.  [Preprint link](https://doi.org/10.1101/2025.07.03.662904)

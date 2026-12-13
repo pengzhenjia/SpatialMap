@@ -57,3 +57,4 @@ def initialize_weights(model):
             init.xavier_uniform_(m.weight) 
             if m.bias is not None:
                 init.constant_(m.bias, 0)
+
