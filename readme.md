@@ -24,7 +24,7 @@ cd SpatialMap
 pip install -e .
 ```
 
-For other CUDA versions and the tested versions of the dependencies, see [Installation](./docs/installation.rst).
+For other CUDA versions and the tested versions of the dependencies, see [Installation](https://spatialmap.readthedocs.io/en/latest/installation.html).
 
 ## Input data
 
@@ -33,7 +33,7 @@ SpatialMap takes two `.h5ad` files as input:
 - **Reference** (`sc_file`): an annotated single-cell dataset, with the cell × gene expression matrix in `.X` and the cell types in `.obs['label']`.
 - **Target** (`srt_file`): the spatial transcriptomics dataset to be annotated, with the cell × gene expression matrix in `.X` (one row per segmented cell) and the spatial coordinates in `.obs['x']` and `.obs['y']`.
 
-Genes are matched by name (`.var_names`). If the reference and target genes differ in content or order, SpatialMap uses the shared genes in the reference order. See [Data preparation](./docs/data_preparation.rst) for details.
+Genes are matched by name (`.var_names`). If the reference and target genes differ in content or order, SpatialMap uses the shared genes in the reference order. See [Data preparation](https://spatialmap.readthedocs.io/en/latest/data_preparation.html) for details.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ Parameters not given are taken from the defaults in [config.py](./SpatialMap/con
 
 ## Tutorials
 
-For the step-by-step usage and the other tasks (novel cell type discovery, malignant cell identification and cross-omics cell typing), see the [tutorials](./docs/tutorials).
+For the step-by-step usage and the other tasks (novel cell type discovery, malignant cell identification and cross-omics cell typing), see the [tutorials](https://spatialmap.readthedocs.io).
 
 ## Citation
 

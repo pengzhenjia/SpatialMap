@@ -13,6 +13,7 @@ dependencies = ["scanpy", "numpy", "pandas", "scikit-learn", "matplotlib", "seab
 
 [project.urls]
 Homepage = "https://github.com/pengzhenjia/SpatialMap"
+Documentation = "https://spatialmap.readthedocs.io"
 
 [tool.setuptools]
 packages = ["SpatialMap"]
